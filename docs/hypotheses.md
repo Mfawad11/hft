@@ -178,12 +178,12 @@ Cost: one pass over 20 levels that the engine already makes.
 4. $\Delta R^2 > 0$ on at least 5 of the 6 days (chance without any effect: 11%).
 5. $\Delta R^2 > 0$ also at 165 ms each way.
 
-**Results: pending.**
+**Result (2026-12-17): inconclusive.** ADA at 100 ms; DOGE is in `results/final_test.json` (no effect: ΔR² +.000027, p 0.175). The added feature improves the forecast on every test day and at 165 ms, and the improvement is significant after Holm, but its size (+.000437) is below the smallest effect worth having (0.000468); the 90% interval includes it. Not usable as a trading signal on this evidence.
 
 | | $\sigma_y$, $\Delta_{\min}$ | $\gamma$ | $\Delta R^2$ (90% interval) | $p$ raw / Holm | Days positive | 165 ms | Verdict |
 |---|---|---|---|---|---|---|---|
-| Validation | pending | pending | pending | pending | pending | pending | pending |
-| Final test | | pending | pending | pending | pending | pending | pending |
+| Validation | 5.78 bps, 0.000468 | +0.137 | +.000539 (+.000292, +.000785) | <0.001 / – | 4/4 | +.000371 | gate 1 passed |
+| Final test | | +0.137 | +.000437 (+.000248, +.000616) | <0.001 / 0.002 | 6/6 | +.000195 | **inconclusive**: not met: dR2>=min |
 
 ---
 
@@ -248,16 +248,23 @@ position (we join at the back; the literature finds the profitable orders at the
 Separate conditions for *using* $M_F$, whatever the verdict on H2: its mean net markout is above that of the imbalance filter at
 the same count, and the 95% interval of its net PnL after fees, funding and exits lies above zero. **Support for H2 is not a claim that the strategy makes money.**
 
-**Results: pending.**
+**Result (2026-12-17): rejected.** See the table and notes below.
 
 | Policy (30% of naive fills) | Fills | Net markout, bps per fill | Net PnL per day, USDT | Days positive |
 |---|---|---|---|---|
-| Naive | pending | pending | pending | pending |
-| Imbalance filter | pending | pending | pending | pending |
-| $M_U$ | pending | pending | pending | pending |
-| $M_F$ | pending | pending | pending | pending |
+| Naive | 24098 | -3.85 | -59.3 | – |
+| Imbalance filter | 8173 | -3.96 | -1.1 | 1/6 |
+| $M_U$ | 9068 | -3.78 | -20.3 | 0/6 |
+| $M_F$ | 7045 | -3.78 | -7.4 | 2/6 |
 
-$\Delta$ (90% interval), $p$ raw / Holm, sensitivity runs, verdict: pending.
+Final test, 2026-12-09 to 12-14, ADA, 100 ms. Thresholds were frozen on validation; on the test days they gave different counts per policy. Net markout is measured 10 s after each fill; net PnL also carries the inventory between fills, marked to market, so the two can differ in sign (the imbalance filter loses 3.96 bps per fill at 10 s but only 6.5 USDT over six days).
+
+- Validation (gate 1): $\Delta$ = +0.313 bps (90%: +0.003, +0.641), p = 0.058, fills 11621 vs 11586: passed.
+- Test: $\Delta$ = +0.005 bps (90%: -0.130, +0.140), p raw 0.488 / Holm 1.000, positive on 3/6 days.
+- Sensitivity: cancel_ahead -0.165 bps (13280 vs 20417 fills); lat165 -0.023 bps (7267 vs 9672 fills); both -0.120 bps (13489 vs 21520 fills).
+- Secondary shares: 15% +0.407 bps (p 0.007, 2402 vs 3693 fills); 60% -0.030 bps.
+- **Verdict: rejected** (upper end of the 90% interval is below the smallest useful effect).
+- Use of $M_F$: better than the imbalance filter by +0.182 bps per fill, but net PnL -44.7 USDT over 6 days, 95% interval (-102.4, +13.1): **not allowed**. Every policy loses money after fees on the test days.
 
 ---
 
@@ -315,15 +322,15 @@ our feed latency and the cancel must all fit before the fill, which is why input
 
 H3c: if $\Delta R^2$ is not larger for ADA than for DOGE, the tick-size claim is dropped. If it is larger, the wording is "consistent with", never "shows".
 
-**Results: pending.**
+**Result (2026-12-17): H3a rejected, H3b rejected**, both at gate 1 on validation, where the added feature made the ADA forecast worse (−.000737). On the test days the same frozen models show a clear improvement (H3a +.000976, 6/6 days, placebo −.008936; H3b +.000888). Under 1.5 a gate-1 failure cannot be revived by the test: the sign flip between two adjacent periods is itself evidence that the effect is unstable. A new variant needs new data. H3c: on the test days ADA's ΔR² exceeds DOGE's (−.000250); on validation both were negative. "Consistent with" a tick-size effect on the test days only; no claim is made.
 
 | | $\sigma_y$, $\Delta_{\min}$ | Coefficient | $\Delta R^2$ (90% interval) | $p$ raw / Holm | Days positive | 165 ms | Placebo | Verdict |
 |---|---|---|---|---|---|---|---|---|
-| H3a ADA, validation | pending | pending | pending | pending | pending | pending | pending | pending |
-| H3a ADA, final test | | pending | pending | pending | pending | pending | pending | pending |
-| H3b ADA, validation | pending | pending | pending | pending | pending | pending | pending | pending |
-| H3b ADA, final test | | pending | pending | pending | pending | pending | pending | pending |
-| H3c DOGE, descriptive | pending | pending | pending | none | pending | pending | pending | pending |
+| H3a ADA, validation | 5.78 bps, 0.000468 | +0.184 | −.000737 (−.001551, +.000199) | 0.504 | 2/4 | −.000720 | −.005077 | gate 1 failed |
+| H3a ADA, final test |  | +0.184 | +.000976 (+.000507, +.001433) | <0.001 | 6/6 | +.001030 | −.008936 | **rejected** (gate 1); p Holm 1 |
+| H3b ADA, validation | 10.34 bps, 0.000146 | +0.297 | −.000423 (−.000912, −.000064) | 0.748 | 2/4 | +.000009 | not computed | gate 1 failed (exploratory, see change log) |
+| H3b ADA, final test |  | +0.297 | +.000888 (+.000217, +.001154) | 0.031 | 5/6 | +.000362 | not computed | **rejected** (gate 1); p Holm 1 |
+| H3c DOGE, descriptive | 5.65 bps, 0.000489 | +0.150 | −.000250 (−.000733, +.000263) | 0.259 | 2/6 | −.000270 | −.001384 | descriptive (test days) |
 
 ---
 

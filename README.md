@@ -5,7 +5,8 @@ with an event-driven backtester, an independent fail-closed risk engine, paper t
 and a pre-registered research programme that tests whether any strategy has an edge after fees, latency
 and queueing.
 
-**Status: no strategy has passed validation, and nothing here trades real money.** Live order entry is
+**Status: no strategy has passed validation, and nothing here trades real money.** The pre-registered
+tests are finished: one inconclusive, three rejected ([docs/results.md](docs/results.md)). Live order entry is
 compiled out by default and gated at run time ([docs/security.md](docs/security.md)). The research results,
 including the rejected hypotheses, are in [docs/hypotheses.md](docs/hypotheses.md) and `results/*.json`.
 Nothing in this repository promises a profit.
@@ -50,6 +51,7 @@ Requirements: Linux, GCC 13 or newer, OpenSSL headers, Python 3.12, an x86-64-v3
 | [docs/contracts.md](docs/contracts.md) | module contracts: time, units, order life cycle, risk, simulator, file formats |
 | [docs/modules.md](docs/modules.md) | per-module reference: types, configuration keys, failure behaviour, tests |
 | [docs/strategies.md](docs/strategies.md) | the mathematics of the features, models and strategies |
+| [docs/results.md](docs/results.md) | evaluation report: verdicts, what they mean, how to reproduce |
 | [docs/hypotheses.md](docs/hypotheses.md) | pre-registered hypotheses, rules, results and change log |
 | [docs/metrics.md](docs/metrics.md) | definitions of every performance and risk metric |
 | [docs/benchmarks.md](docs/benchmarks.md) | latency measurements and how they were taken |
