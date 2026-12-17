@@ -1,0 +1,57 @@
+{
+ "naive_fills": 39001,
+ "naive_mean_k": -3.903853934560888,
+ "thresholds": {
+  "M_F": {
+   "primary": {
+    "theta": -3.5302734375,
+    "fills": 11621,
+    "target": 11700.3
+   },
+   "low": {
+    "theta": -3.251953125,
+    "fills": 5842,
+    "target": 5850.15
+   },
+   "high": {
+    "theta": -3.8818359375,
+    "fills": 23319,
+    "target": 23400.6
+   }
+  },
+  "M_U": {
+   "primary": {
+    "theta": 0.17578125,
+    "fills": 11586,
+    "target": 11700.3
+   },
+   "low": {
+    "theta": 0.966796875,
+    "fills": 5873,
+    "target": 5850.15
+   },
+   "high": {
+    "theta": -0.76171875,
+    "fills": 23199,
+    "target": 23400.6
+   }
+  },
+  "imbalance": {
+   "primary": {
+    "theta": -2.724609375,
+    "fills": 11711,
+    "target": 11700.3
+   },
+   "low": {
+    "theta": -2.109375,
+    "fills": 5835,
+    "target": 5850.15
+   },
+   "high": {
+    "theta": -3.544921875,
+    "fills": 23342,
+    "target": 23400.6
+   }
+  }
+ }
+}
