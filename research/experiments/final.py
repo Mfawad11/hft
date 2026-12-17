@@ -44,7 +44,8 @@ def h2_test() -> dict:
     out["naive"] = {"fills": naive.height, "mean_k": float(naive["k"].mean()), "net_pnl": P.net_pnl(C.ROOT / "runs/h2_test_naive_base")}
     out["primary"] = {"MF_vs_MU": P.compare(f["M_F"], f["M_U"]), "MF_vs_imbalance": P.compare(f["M_F"], f["imbalance"]),
                       "net_pnl": {pol: P.net_pnl(d) for pol, d in main.items()},
-                      "net_pnl_daily": {pol: daily_pnl(d) for pol, d in main.items()}}
+                      "net_pnl_daily": {pol: daily_pnl(d) for pol, d in main.items()},
+                      "net_pnl_hourly": {pol: hourly_pnl(d) for pol, d in main.items()}}
     sens = {}
     for tag, lat, extra in (("cancel_ahead", 100, {"sim.cancel_ahead_frac": "0.5"}), ("lat165", 165, None),
                             ("both", 165, {"sim.cancel_ahead_frac": "0.5"})):
@@ -57,17 +58,32 @@ def h2_test() -> dict:
     return out
 
 
-def daily_pnl(run_dir) -> list[float]:
+def _equity(run_dir):
     import polars as pl
-    e = pl.read_csv(run_dir / "equity.csv", infer_schema=False).with_columns(pl.col("ts_ns").cast(pl.Int64), pl.col("equity").cast(pl.Float64))
-    e = e.with_columns((pl.col("ts_ns") // C.DAY_NS).alias("day")).group_by("day", maintain_order=True).agg(pl.col("equity").last())
+    return pl.read_csv(run_dir / "equity.csv", infer_schema=False).with_columns(pl.col("ts_ns").cast(pl.Int64), pl.col("equity").cast(pl.Float64))
+
+
+def pnl_by(run_dir, bucket_ns: int) -> list[float]:
+    """Net PnL per UTC bucket from the equity samples (fees, funding and marked position included)."""
+    import polars as pl
+    e = _equity(run_dir).with_columns((pl.col("ts_ns") // bucket_ns).alias("b")).group_by("b", maintain_order=True).agg(pl.col("equity").last())
     eq = np.r_[1e9, e["equity"].to_numpy()]
     return np.diff(eq).tolist()
 
 
-def bootstrap_pnl_ci(daily: list[float], level: float = 0.95) -> tuple[float, float]:
-    x = np.asarray(daily)
-    iv = stats.bootstrap_mean_ci(x, block=1.0, level=level, n_boot=5000)
+def daily_pnl(run_dir) -> list[float]:
+    return pnl_by(run_dir, C.DAY_NS)
+
+
+def hourly_pnl(run_dir) -> list[float]:
+    return pnl_by(run_dir, 3600 * C.SECOND_NS)
+
+
+def bootstrap_pnl_ci(hourly: list[float], level: float = 0.95) -> tuple[float, float]:
+    """Interval of the period's total net PnL: stationary bootstrap of hourly PnL (data-driven block
+    length), mean scaled by the number of hours."""
+    x = np.asarray(hourly)
+    iv = stats.bootstrap_mean_ci(x, level=level, n_boot=5000)
     return iv.lo * x.size, iv.hi * x.size
 
 
@@ -111,7 +127,7 @@ def verdicts(valid: dict, test: dict) -> dict:
     out["H2"] = v
     # Conditions for USING M_F, whatever the verdict (section 3.10): better than the imbalance filter at the
     # same count, and a 95% interval of net PnL after fees, funding and exits that lies above zero.
-    lo, hi = bootstrap_pnl_ci(h2_t["primary"]["net_pnl_daily"]["M_F"])
+    lo, hi = bootstrap_pnl_ci(h2_t["primary"]["net_pnl_hourly"]["M_F"])
     out["use_M_F"] = {"beats_imbalance": h2_t["primary"]["MF_vs_imbalance"]["delta_bps"] > 0, "net_pnl": h2_t["primary"]["net_pnl"]["M_F"],
                       "net_pnl_ci95": [lo, hi], "allowed": bool(h2_t["primary"]["MF_vs_imbalance"]["delta_bps"] > 0 and lo > 0)}
     for h in names:
@@ -138,20 +154,45 @@ def _verdict(gate: bool, conds: dict, robust: list[str], estimate: float, upper:
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--reason", required=True)
+    ap.add_argument("--resume", action="store_true",
+                    help="continue an opening that stopped before finishing (crash, reboot); records no new access")
     a = ap.parse_args(argv)
     lock = LockedTestSet(C.day_ns(C.TEST[0]), C.day_ns(C.TEST[-1]) + C.DAY_NS)
-    n = lock.open(a.reason)
-    print(f"locked test period opened (access {n})", file=sys.stderr)
-    prepare()
-    test = {"access": n, "forecast": FC.evaluate("test")}
-    test["forecast"]["placebo"] = FC.placebo("test")
-    test["fills"] = FL.evaluate("test")
-    test["h2"] = h2_test()
+    partial = C.RESULTS / "final_partial.json"
+    if a.resume:
+        if not lock.accesses() or not partial.exists():
+            raise SystemExit("--resume: no unfinished opening to continue")
+        test = json.loads(partial.read_text())
+        print(f"resuming access {test['access']} at stage after {test.get('stage')}", file=sys.stderr)
+    else:
+        if partial.exists():
+            raise SystemExit(f"{partial} exists: an opening is unfinished; use --resume")
+        n = lock.open(a.reason)
+        print(f"locked test period opened (access {n})", file=sys.stderr)
+        test = {"access": n, "reason": a.reason, "stage": "opened"}
+        partial.write_text(json.dumps(test, default=float))
+
+    def stage(name: str, fn) -> None:
+        if test.get("stage") in STAGES and STAGES.index(test["stage"]) >= STAGES.index(name):
+            return
+        fn()
+        test["stage"] = name
+        partial.write_text(json.dumps(test, default=float))  # each stage is saved, so a crash costs only the stage in progress
+
+    stage("prepared", prepare)
+    stage("forecast", lambda: test.update(forecast=FC.evaluate("test") | {"placebo": FC.placebo("test")}))
+    stage("fills", lambda: test.update(fills=FL.evaluate("test")))
+    stage("h2", lambda: test.update(h2=h2_test()))
     valid = {"forecast": json.loads((C.RESULTS / "forecast_valid.json").read_text()), "fills": json.loads((C.RESULTS / "fills_valid.json").read_text()),
              "h2": json.loads((C.RESULTS / "h2_valid.json").read_text())}
     test["verdicts"] = verdicts(valid, test)
+    test["stage"] = "done"
     C.save("final_test", test)
+    partial.unlink()
     print(json.dumps(test["verdicts"], indent=1), file=sys.stderr)
+
+
+STAGES = ["opened", "prepared", "forecast", "fills", "h2"]
 
 
 if __name__ == "__main__":
