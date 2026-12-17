@@ -1,0 +1,28 @@
+[project]
+name = "hft-research"
+version = "0.1.0"
+description = "Quantitative research, validation and reporting for the HFT platform"
+requires-python = ">=3.12"
+# Exact pins: results must reproduce. Change them deliberately and re-run the test suite.
+dependencies = [
+  "numpy==2.5.5",
+  "scipy==1.18.1",
+  "polars==2.2.0",
+  "scikit-learn==1.10.0",
+  "lightgbm==4.7.0",
+  "statsmodels==0.15.0",
+  "matplotlib==3.11.2",
+  "websockets==17.4",
+]
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "hypothesis==6.176.1", "cmake==4.5.1", "ninja==1.13.2"]
+
+[tool.uv]
+package = false  # run from the repository root; nothing to install
+
+[tool.pytest.ini_options]
+testpaths = ["tests/python"]
+pythonpath = ["."]
+addopts = "-q --strict-markers"
+filterwarnings = ["error::RuntimeWarning"]

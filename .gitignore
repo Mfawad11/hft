@@ -1,0 +1,15 @@
+.venv/
+build*/
+data/
+runs/
+__pycache__/
+*.pyc
+.pytest_cache/
+.hypothesis/
+.env
+secrets/
+*.key
+perf.data*
+.env*
+*.secret
+*.pem

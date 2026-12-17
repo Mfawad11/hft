@@ -1,0 +1,25 @@
+hft-linear-model 1
+name = ada_mu_fill_markout
+version = 2026-12-17.1
+target = fill_markout_bps
+horizon_s = 10
+trained_on = 2026-11-25..2026-12-04 grid returns
+clip_z = 4
+intercept = 3.449166892
+feature ImbL1 0 0.4017553489 2.004788474
+feature ImbL5 0 0.1190021904 0.04498621009
+feature MicroDevBps 0 1.38882539 -0.9009303845
+feature Ofi1s 0 0.4237206999 -0.1157364198
+feature Ofi10s 0 1.312536846 0.3408272369
+feature Mlofi5s 0 0.7730064327 -0.4983472412
+feature Tfi1s 0 0.1207439491 -0.1208957971
+feature Tfi10s 0 0.4448110305 0.1550696761
+feature CentroidSkew 0 0.03450625473 0.01089618926
+feature Ret1sBps 0 2.088686391 -0.03336048554
+feature Ret10sBps 0 5.795999492 -0.03057663229
+feature LeaderRet1sBps 0 1.672032911 0.23803044
+feature LeaderRet10sBps 0 5.349872533 0.04227566946
+feature LeaderTfi1s 0 5.292345607 0.1206819761
+feature Disloc60s 0 6.115794264 0.1172187076
+feature Disloc600s 0 16.97448347 0.07314182757
+feature Migration5s 0 0.01671640171 0.1368842944

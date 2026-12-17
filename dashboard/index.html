@@ -1,0 +1,890 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading console</title>
+<link rel="icon" id="favicon" href="data:,">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f5f5f6; --card: #ffffff; --raised: #efeff1; --line: rgba(23,23,23,.11); --line-2: rgba(23,23,23,.24);
+  --ink: #171717; --ink-2: #525256; --ink-3: #6b6b70;
+  --grid: #e7e7e9; --axis: #bdbdc2; --quiet: #7d7d84; --quiet-wash: rgba(125,125,132,.16);
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --s7: #6a4ce2; --s8: #ec4647;
+  --track: #dce9fa; --track-warn: #fdefcb; --track-crit: #fadcdc;
+  --good: #0aac23; --warn: #fbb315; --crit: #dc3c3d;
+  --good-ink: #006c10; --warn-ink: #7a5000; --crit-ink: #b4201f;
+  --focus: #1757ac;
+  --live: #a8005c; --paper: #0f5f63; --backtest: #4a4a50; --fixture: #5d5d64; --fixture-2: #515158; --unknown: #b4201f;
+  --sans: "IBM Plex Sans", "Ubuntu Sans", Ubuntu, "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", "Ubuntu Sans Mono", "Ubuntu Mono", ui-monospace, "DejaVu Sans Mono", monospace;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #121213; --card: #19191b; --raised: #242427; --line: rgba(237,237,237,.11); --line-2: rgba(237,237,237,.26);
+  --ink: #ededed; --ink-2: #a9a9af; --ink-3: #8f8f96;
+  --grid: #2b2b2e; --axis: #4a4a4f; --quiet: #8f8f96; --quiet-wash: rgba(143,143,150,.18);
+  --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --s7: #9887ef; --s8: #eb6263;
+  --track: #1c2f45; --track-warn: #40331a; --track-crit: #472223;
+  --good-ink: #53c556; --warn-ink: #f2b63c; --crit-ink: #f27f7d;
+  --focus: #84b9f3;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--page); color: var(--ink); font: 400 13px/20px var(--sans); }
+h2 { font-size: 14px; line-height: 20px; font-weight: 600; }
+h3 { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-2); }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+[hidden] { display: none !important; }
+
+/* Mode band: the one saturated surface on the page */
+.band { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; min-height: 44px;
+  padding: 8px 24px; background: var(--unknown); color: #fff; }
+.band strong { font-size: 18px; line-height: 24px; font-weight: 600; }
+.band .spacer { flex: 1; }
+.band label { display: flex; align-items: center; gap: 8px; }
+.band select, .band button { height: 28px; padding: 0 8px; border: 1px solid rgba(255,255,255,.45); border-radius: 6px; background: rgba(0,0,0,.22); color: #fff; max-width: 320px; }
+.band option, .band optgroup { color: #171717; background: #fff; }
+.band :focus-visible { outline-color: #fff; }
+.band .age { font-variant-numeric: tabular-nums; min-width: 136px; text-align: right; }
+[data-mode="live"] .band { background: var(--live); min-height: 52px; }
+[data-mode="paper"] .band { background: var(--paper); }
+[data-mode="backtest"] .band { background: var(--backtest); }
+[data-mode="fixture"] .band { background: repeating-linear-gradient(135deg, var(--fixture) 0 10px, var(--fixture-2) 10px 20px); }
+[data-mode="live"]::after { content: ""; position: fixed; inset: 0; z-index: 30; border: 5px solid var(--live); pointer-events: none; }
+
+main { max-width: 1680px; margin: 0 auto; padding: 12px 24px 48px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+main > * { grid-column: 1 / -1; min-width: 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px 16px; }
+.col { display: flex; flex-direction: column; gap: 12px; }
+.card > header { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-height: 28px; margin-bottom: 8px; }
+.card > header .note { color: var(--ink-3); }
+.card > header .spacer { flex: 1; }
+.card h3 { margin: 16px 0 4px; }
+.quant h3 { margin-top: 4px; }
+#feed { margin-top: 16px; }
+@media (min-width: 1180px) { .w8 { grid-column: span 8; } .w7 { grid-column: span 7; } .w5 { grid-column: span 5; } .w4 { grid-column: span 4; } }
+
+.notice { display: flex; gap: 8px; align-items: flex-start; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--card); }
+.notice.crit { border-color: var(--crit); background: var(--track-crit); }
+.notice.warn { border-color: var(--warn); background: var(--track-warn); }
+.notice b { font-weight: 600; }
+.notice a { color: inherit; }
+#notices { display: grid; gap: 8px; }
+#notices:empty { display: none; }
+svg.i { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.i.good { color: var(--good); } .i.warn { color: var(--warn); } .i.crit { color: var(--crit); } .i.off { color: var(--ink-3); }
+:root:not([data-theme="dark"]) .i.warn { color: #b97a00; }
+
+/* Glance */
+#glance { display: grid; grid-template-columns: minmax(260px, 3fr) minmax(0, 6fr) minmax(300px, 3fr); padding: 16px; gap: 24px; align-items: center; }
+#glance .hero span { display: block; color: var(--ink-2); }
+#glance .hero .fig { font-size: 48px; line-height: 56px; font-weight: 500; letter-spacing: -.01em; white-space: nowrap; }
+#glance .hero .fig b { font-weight: inherit; }
+#glance .hero .fig small { font-size: 16px; font-weight: 400; letter-spacing: 0; color: var(--ink-2); margin-left: 8px; }
+.figs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 16px; }
+.figs dt { color: var(--ink-2); font-size: 12px; line-height: 16px; white-space: nowrap; }
+.figs dd { font-size: 18px; line-height: 24px; font-weight: 500; white-space: nowrap; }
+#riskbox { border-left: 1px solid var(--line); padding-left: 24px; display: grid; gap: 8px; justify-items: start; }
+#riskbox .st { display: flex; gap: 8px; align-items: center; font-size: 22px; line-height: 28px; font-weight: 500; }
+#riskbox .st svg { width: 22px; height: 22px; margin: 0; }
+#riskbox p { color: var(--ink-2); }
+.kill { height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--crit); background: transparent; color: var(--crit-ink); font-weight: 500; cursor: pointer; transition: background-color .15s, color .15s; }
+.kill:hover { background: var(--crit); color: #fff; }
+.kill[aria-disabled="true"] { border-color: var(--line-2); color: var(--ink-3); background: transparent; cursor: not-allowed; }
+@media (max-width: 1179px) { #glance { grid-template-columns: 1fr 1fr; } #glance .figs { grid-column: 1 / -1; grid-row: 2; } }
+@media (max-width: 720px) {
+  main, .band { padding-left: 12px; padding-right: 12px; }
+  #glance { grid-template-columns: 1fr; } #glance .figs { grid-template-columns: 1fr 1fr; grid-row: auto; }
+  #riskbox { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 16px; }
+  .band .spacer { display: none; } .band .age { text-align: left; }
+}
+
+/* Tables */
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { height: 28px; padding: 0 8px; text-align: right; white-space: nowrap; border-top: 1px solid var(--line); }
+thead th { border-top: 0; color: var(--ink-2); font-weight: 400; font-size: 12px; }
+th:first-child, td:first-child { padding-left: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+.l { text-align: left; }
+th.ruler, td.ruler { width: 48%; min-width: 320px; padding: 0 0 0 24px; }
+.ruler svg { display: block; width: 100%; }
+td.mono { font-family: var(--mono); font-size: 12px; }
+tbody th { text-align: left; font-weight: 400; }
+tr.group th { color: var(--ink-2); font-size: 12px; font-weight: 500; padding-top: 12px; height: 36px; border-top: 0; }
+tr.sum td, tr.sum th { font-weight: 600; }
+td.empty { text-align: left; color: var(--ink-3); }
+.up { color: var(--good-ink); } .down { color: var(--crit-ink); } .dim, .weak { color: var(--ink-3); }
+.na { color: var(--ink-3); cursor: help; }
+[data-tip] { text-decoration: underline dotted var(--line-2); text-underline-offset: 4px; }
+.na[data-tip], button[data-tip] { text-decoration: none; }
+.with-i { display: inline-flex; align-items: center; gap: 6px; vertical-align: top; } .with-i svg { margin: 0; }
+
+/* Limit meters. The scale runs to 125% of the limit, so every notch sits at 80% of the width and a
+   breach is a bar that has crossed it. */
+.limits { display: grid; grid-template-columns: minmax(96px, auto) minmax(80px, 1fr) auto 40px; align-items: center; gap: 0 12px; }
+.limits > * { min-height: 32px; display: flex; align-items: center; }
+.limits .v { justify-content: flex-end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.limits .v.p { color: var(--ink-2); }
+.limits .head { min-height: 16px; font-size: 12px; color: var(--ink-2); position: relative; }
+.limits .head span { position: absolute; left: 80%; transform: translateX(-50%); white-space: nowrap; }
+@media (max-width: 720px) { .limits { grid-template-columns: minmax(0, 96px) minmax(48px, 1fr) auto 36px; gap: 0 8px; } }
+.meter { position: relative; width: 100%; height: 32px; forced-color-adjust: none; }
+.meter i { position: absolute; top: 12px; height: 8px; left: 0; border-radius: 4px 0 0 4px; }
+.meter .track { width: 80%; background: var(--track); }
+.meter .fill { background: var(--s1); border-radius: 4px; }
+.meter .notch { left: 80%; width: 2px; top: 6px; height: 20px; margin-left: -1px; background: var(--ink); border-radius: 0; }
+.meter.warn .track { background: var(--track-warn); } .meter.warn .fill { background: var(--warn); }
+.meter.crit .track { background: var(--track-crit); } .meter.crit .fill { background: var(--crit); }
+.pairs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.pairs > div { display: flex; justify-content: space-between; gap: 8px; min-height: 28px; align-items: center; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+
+/* Charts */
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; }
+.seg button { height: 26px; padding: 0 10px; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--raised); color: var(--ink); font-weight: 500; }
+.seg button:hover { color: var(--ink); }
+.seg button:focus-visible { outline-offset: -2px; }
+figure { position: relative; }
+figure svg.plot { display: block; width: 100%; touch-action: pan-y; }
+.plot text { fill: var(--ink-2); font: 400 12px var(--sans); font-variant-numeric: tabular-nums; }
+.plot .name { fill: var(--ink); font-weight: 500; }
+.plot .grid { stroke: var(--grid); } .plot .axis { stroke: var(--axis); }
+.plot .ref { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.plot .cross { stroke: var(--ink-3); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; min-height: 20px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 2px; border-radius: 1px; }
+.tall { max-height: 372px; overflow: auto; }
+.tall thead th { position: sticky; top: 0; background: var(--card); }
+#tip { position: fixed; z-index: 40; max-width: 320px; padding: 8px 10px; border-radius: 6px; background: var(--ink); color: var(--card); font-size: 12px; line-height: 16px; pointer-events: none; }
+#tip div { display: flex; gap: 8px; align-items: center; justify-content: space-between; font-variant-numeric: tabular-nums; }
+#tip div b { font-weight: 600; } #tip i { display: inline-block; width: 12px; height: 2px; margin-right: 6px; vertical-align: middle; }
+.quant { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+@media (max-width: 720px) { .quant, .pairs { grid-template-columns: 1fr; } }
+
+/* Old data looks old. The risk box and kill switch stay at full strength. */
+.stale .ages { opacity: .42; filter: grayscale(1); }
+
+dialog { margin: auto; width: min(480px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--card); color: var(--ink); }
+dialog::backdrop { background: rgba(0,0,0,.5); }
+dialog h2 { font-size: 18px; line-height: 24px; margin-bottom: 8px; }
+dialog p { color: var(--ink-2); margin-bottom: 12px; }
+dialog label { display: block; color: var(--ink-2); font-size: 12px; margin-bottom: 12px; }
+dialog input { display: block; width: 100%; height: 36px; margin-top: 4px; padding: 0 8px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--page); font-size: 14px; color: var(--ink); }
+dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+dialog .plain { height: 36px; padding: 0 16px; border: 1px solid var(--line-2); border-radius: 8px; background: transparent; cursor: pointer; }
+dialog .kill { background: var(--crit); color: #fff; }
+dialog .err { color: var(--crit-ink); min-height: 20px; }
+code { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" hidden aria-hidden="true">
+  <symbol id="i-good" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 8.2l2.1 2.1L11 6.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 16 16"><path d="M8 2l6.4 11.5H1.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.4v3.4M8 11.6v.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-crit" viewBox="0 0 16 16"><path d="M5.3 1.8h5.4l3.5 3.5v5.4l-3.5 3.5H5.3l-3.5-3.5V5.3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-off" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 8h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+</svg>
+
+<div class="band" role="banner">
+  <strong id="mode">Connecting</strong><span id="mode-note"></span>
+  <span class="spacer"></span>
+  <span class="age" id="age" aria-live="off"></span>
+  <label>Run <select id="run" aria-label="Run"></select></label>
+  <button id="theme" type="button">Dark</button>
+</div>
+
+<main id="main">
+  <div id="notices" role="status"></div>
+
+  <section class="card" id="glance" aria-label="At a glance">
+    <div class="hero ages"><span>Net PnL after fees and funding</span><div class="fig"><b id="g-net"></b><small>USDT</small></div><span id="g-since"></span></div>
+    <dl class="figs ages" id="figs"></dl>
+    <div id="riskbox">
+      <div class="st" id="r-state"></div>
+      <p id="r-text"></p>
+      <button class="kill" id="kill" type="button">Activate kill switch</button>
+    </div>
+  </section>
+
+  <section class="card w8">
+    <header><h2>Net PnL and drawdown</h2><span class="note" id="c-note"></span><span class="spacer"></span>
+      <div class="seg" id="c-view" role="group" aria-label="Series"><button type="button" data-v="total">Total</button><button type="button" data-v="strategy">By strategy</button></div>
+      <div class="seg" id="c-range" role="group" aria-label="Period"><button type="button" data-v="3600">1 h</button><button type="button" data-v="86400">24 h</button><button type="button" data-v="604800">7 d</button><button type="button" data-v="0">All</button></div>
+      <div class="seg"><button type="button" id="c-table" aria-pressed="false">Table</button></div>
+    </header>
+    <div class="legend" id="c-legend"></div>
+    <figure class="ages" id="chart"></figure>
+  </section>
+
+  <section class="card w4">
+    <header><h2>Risk limits</h2></header>
+    <div class="ages">
+      <div class="limits" id="limits"></div>
+      <h3>Circuit breakers</h3><div class="pairs" id="breakers"></div>
+      <h3>Orders refused by risk</h3><div class="pairs" id="rejects"></div>
+    </div>
+  </section>
+
+  <div class="col w7">
+    <section class="card">
+      <header><h2>Positions and orders</h2></header>
+      <div class="scroll ages"><table><thead><tr><th class="l">Position</th><th>Quantity</th><th>Average price</th><th>Mark</th><th>Value, USDT</th><th>Unrealised, USDT</th></tr></thead><tbody id="positions"></tbody></table></div>
+      <h3>Open orders</h3>
+      <div class="scroll ages"><table><thead><tr><th class="l">Side</th><th class="l">Symbol</th><th>Price</th><th>Quantity</th><th>Filled</th><th class="l">State</th><th class="l">Strategy</th><th>Age</th><th>Order id</th></tr></thead><tbody id="orders"></tbody></table></div>
+    </section>
+    <section class="card">
+      <header><h2>Latest fills</h2></header>
+      <div class="scroll ages"><table><thead><tr><th class="l">Time, UTC</th><th class="l">Side</th><th class="l">Symbol</th><th>Price</th><th>Quantity</th><th>Fee, USDT</th><th class="l">Role</th><th class="l">Strategy</th></tr></thead><tbody id="fills"></tbody></table></div>
+    </section>
+  </div>
+
+  <div class="col w5">
+    <section class="card">
+      <header><h2>Strategies</h2></header>
+      <div class="scroll ages"><table><thead><tr><th class="l">Strategy</th><th>Net PnL, USDT</th><th>Fills</th><th class="l">Status</th></tr></thead><tbody id="strategies"></tbody></table></div>
+    </section>
+    <section class="card">
+      <header><h2>Market and feed</h2></header>
+      <div class="scroll ages"><table><thead><tr><th class="l">Symbol</th><th>Bid</th><th>Ask</th><th>Spread, bps</th><th class="l">Regime</th><th class="l">Book</th><th>Age</th></tr></thead><tbody id="market"></tbody></table></div>
+      <div class="pairs ages" id="feed"></div>
+    </section>
+    <section class="card">
+      <header><h2>Risk-adjusted performance</h2><span class="spacer"></span><div class="seg"><button type="button" id="h-table" aria-pressed="false">Table</button></div></header>
+      <div class="quant ages"><table><tbody id="quant"></tbody></table>
+        <div><h3 id="h-title"></h3><figure id="hist"></figure></div></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <header><h2>Latency</h2><span class="note">since start; dot p50, ticks p99 and p99.9</span></header>
+    <div class="scroll ages"><table>
+      <thead><tr><th class="l">Stage</th><th>Samples</th><th>p50</th><th>p90</th><th>p99</th><th>p99.9</th><th>Max</th><th class="l ruler" id="ruler-head"></th></tr></thead>
+      <tbody id="latency"></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <header><h2>Runs</h2><span class="note">grouped by mode, because simulated, paper and live results are not comparable</span></header>
+    <div class="scroll"><table><thead><tr><th class="l">Run</th><th class="l">Symbols</th><th class="l">Start, UTC</th><th>Days</th><th>Net PnL, USDT</th><th>Return on capital</th><th>Max drawdown</th><th>Sharpe</th><th>Shortfall, 1 h 95%</th><th>Fills</th><th class="l">Config</th></tr></thead><tbody id="runs"></tbody></table></div>
+  </section>
+</main>
+
+<dialog id="dlg" aria-labelledby="dlg-h">
+  <form method="dialog">
+    <h2 id="dlg-h"></h2>
+    <p>The engine stops sending new orders and cancels its open orders. It stays halted until an operator restarts or re-arms it. Open positions stay open unless risk.flatten_on_halt is set in its configuration.</p>
+    <label>Kill token<input id="k-token" type="password" autocomplete="off" required></label>
+    <label>Reason, for the log<input id="k-reason" type="text" maxlength="500" autocomplete="off"></label>
+    <p class="err" id="k-err" role="alert"></p>
+    <div class="actions"><button class="plain" type="button" id="k-cancel">Cancel</button><button class="kill" type="submit" id="k-go">Activate kill switch</button></div>
+  </form>
+</dialog>
+<div id="tip" role="tooltip" hidden></div>
+<noscript>This console needs JavaScript. Without it, read /api/state or /metrics.</noscript>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const SVG = 'http://www.w3.org/2000/svg';
+const DASH = '–', MINUS = '−';
+const MODES = {
+  live: ['Live', 'real orders, real money'], paper: ['Paper', 'simulated fills on live market data, no real money'],
+  backtest: ['Backtest', 'simulated fills on recorded market data'], fixture: ['Fixture', 'invented data for testing this page, nothing here happened'],
+  unknown: ['Unknown mode', 'treat as live until proven otherwise'],
+};
+const MODE_ORDER = ['live', 'unknown', 'paper', 'backtest', 'fixture'];
+
+// ---- formatting --------------------------------------------------------------------------------
+const isNum = x => typeof x === 'number' && Number.isFinite(x);
+const formats = {};
+function fixed(x, dp) {
+  if (!isNum(x)) return null;
+  const f = formats[dp] ??= new Intl.NumberFormat('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  const s = f.format(Math.abs(x));
+  return (x < 0 && /[1-9]/.test(s) ? MINUS : '') + s;
+}
+const signed = (x, dp = 2) => { const s = fixed(x, dp); return s && !s.startsWith(MINUS) && /[1-9]/.test(s) ? '+' + s : s; };
+// Decimals per symbol: the most any quoted price of that symbol has shown, so columns line up.
+const decimals = {};
+const digits = x => (String(+x.toPrecision(10)).split('.')[1] || '').length;
+function learn(list, ...keys) { for (const o of list || []) for (const k of keys) if (isNum(o[k])) decimals[o.symbol] = Math.min(8, Math.max(decimals[o.symbol] || 0, digits(o[k]))); }
+const price = (x, symbol, extra = 0) => fixed(x, (decimals[symbol] ?? 4) + extra);
+const percent = (x, dp = 2) => isNum(x) ? fixed(x * 100, dp) + '%' : null;
+const tone = x => isNum(x) && Math.abs(x) >= 0.005 ? (x > 0 ? 'up' : 'down') : '';
+const words = s => { const t = String(s ?? '').replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, (m, a, b) => a + ' ' + b.toLowerCase()); return t.charAt(0).toUpperCase() + t.slice(1); };
+const two = n => String(n).padStart(2, '0');
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const day = ms => { const d = new Date(ms); return d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()]; };
+const hm = ms => { const d = new Date(ms); return two(d.getUTCHours()) + ':' + two(d.getUTCMinutes()); };
+const hms = ms => hm(ms) + ':' + two(new Date(ms).getUTCSeconds());
+const duration = s => !isNum(s) ? null : s < 10 ? s.toFixed(1) + ' s' : s < 120 ? Math.round(s) + ' s' : s < 7200 ? Math.round(s / 60) + ' min' : s < 172800 ? (s / 3600).toFixed(1) + ' h' : (s / 86400).toFixed(1) + ' days';
+
+// ---- DOM: nodes are reused between polls so hovering, focus and text selection survive -----------
+// A cell is a string, or {t: text, tip, cls, icon, why}. Null text renders a dash that explains itself.
+function put(node, c) {
+  if (c === null || typeof c !== 'object') c = { t: c };
+  const none = c.t === null || c.t === undefined;
+  const tip = none ? (c.why || 'not reported by the engine') : c.tip;
+  const key = JSON.stringify([c.t, tip, c.cls, c.icon]);
+  if (node._key === key) return;
+  node._key = key;
+  node.dataset.base ??= node.className;  // layout classes set by the markup survive every update
+  const inner = node.tagName === 'TD' || c.icon ? document.createElement('span') : node, base = node.dataset.base;
+  if (inner !== node) { node.replaceChildren(inner); node.className = base; }
+  inner.className = [inner === node ? base : '', none ? 'na' : '', c.icon ? 'with-i' : '', c.cls || ''].filter(Boolean).join(' ');
+  inner.textContent = none ? DASH : c.t;
+  if (c.icon) inner.prepend(icon(c.icon));
+  if (tip) { inner.dataset.tip = tip; inner.tabIndex = 0; if (none) inner.setAttribute('aria-label', 'not available: ' + tip); }
+  else { delete inner.dataset.tip; inner.removeAttribute('tabindex'); inner.removeAttribute('aria-label'); }
+}
+function icon(name) {
+  const s = document.createElementNS(SVG, 'svg'), u = document.createElementNS(SVG, 'use');
+  s.setAttribute('class', 'i ' + name); s.setAttribute('aria-hidden', 'true'); u.setAttribute('href', '#i-' + name); s.append(u);
+  return s;
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+// Reconciles children by key. build(item) makes a node once, fill(node, item) updates it.
+function sync(parent, items, key, build, fill) {
+  const old = new Map([...parent.children].map(n => [n._k, n]));
+  items.forEach((it, i) => {
+    const k = String(key(it, i));
+    let n = old.get(k);
+    if (n) old.delete(k); else { n = build(it); n._k = k; }
+    if (parent.children[i] !== n) parent.insertBefore(n, parent.children[i] || null);
+    fill(n, it);
+  });
+  for (const n of old.values()) n.remove();
+}
+// aligns: one letter per column, l(eft) r(ight) m(ono, right)
+function table(id, items, key, aligns, cells, empty) {
+  const body = $(id);
+  if (!items || !items.length) items = [{ _empty: items ? empty : null }];
+  sync(body, items, (it, i) => '_empty' in it ? 'empty' + !!it._empty : key(it, i), () => el('tr'), (tr, it) => {
+    if ('_empty' in it) {
+      if (!tr.firstChild) { const td = el('td', 'empty'); td.colSpan = aligns.length; tr.append(td); }
+      return put(tr.firstChild, it._empty ?? blank());
+    }
+    cells(it).forEach((c, i) => {
+      let td = tr.children[i];
+      if (!td) { td = el('td', aligns[i] === 'l' ? 'l' : aligns[i] === 'm' ? 'mono' : ''); tr.append(td); }
+      put(td, c);
+    });
+  });
+}
+function pairs(id, items, empty) {
+  sync($(id), items && items.length ? items : [[empty ?? null, '']], p => p[0] ?? 'none', () => { const d = el('div'); d.append(el('span'), el('span')); return d; }, (d, p) => {
+    put(d.firstChild, p[0] === null ? blank() : p[0] === empty ? { t: empty, cls: 'dim' } : p[0]);
+    put(d.lastChild, p[1]);
+  });
+}
+
+// ---- state -------------------------------------------------------------------------------------
+let view = null, received = 0, lastError = null, pinned = new URLSearchParams(location.search).get('run');
+let equity = null, range = 0, series = 'total', asTable = false, histTable = false;
+const absent = () => !view ? 'waiting for the first answer' : view.state_source === 'recorded files' ? 'not recorded for this run' : view.state_error || 'not reported by the engine';
+
+// A whole panel without data states why in place; a single missing value keeps its reason on hover.
+const blank = () => view?.state_source === 'recorded files' ? { t: `${DASH} ${words(absent())}`, cls: 'dim' } : { t: null, why: absent() };
+
+async function get(path) {
+  const r = await fetch(path, { cache: 'no-store' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+  return j;
+}
+const q = extra => '?' + new URLSearchParams({ ...(pinned ? { run: pinned } : {}), ...extra });
+
+async function pollState() {
+  try {
+    const v = await get('/api/state' + q({}));
+    const first = !view || view.run.id !== v.run.id;
+    view = v; received = performance.now(); lastError = null;
+    pinned = v.run.id;  // never hop to another engine on its own; a notice offers the link instead
+    render();
+    if (first) { pollEquity(); pollRuns(); }
+  } catch (e) { lastError = e.message; tick(); }
+}
+async function pollEquity() {
+  if (!pinned) return;
+  try { equity = await get('/api/equity' + q({ window: range, points: 700 })); drawEquity(); } catch (e) { /* pollState reports outages */ }
+}
+async function pollRuns() { try { renderRuns(await get('/api/runs')); } catch (e) { /* same */ } }
+
+const age = () => view && isNum(view.age_s) ? view.age_s + (performance.now() - received) / 1000 : null;
+const silent = () => received && (performance.now() - received) / 1000 > 5;
+function isStale() {
+  if (!view || silent()) return true;
+  if (view.run.status === 'finished') return false;
+  return view.stale || age() > view.stale_after_s;
+}
+
+// Runs four times a second, so data turns grey on time even when no answer arrives.
+function tick() {
+  const root = document.documentElement, stale = isStale();
+  document.body.classList.toggle('stale', stale);
+  const mode = view ? view.run.mode : 'unknown', done = view && view.run.status === 'finished';
+  put($('age'), !view ? '' : done ? 'finished' : age() === null ? 'no state' : 'updated ' + duration(Math.max(age(), 0)) + ' ago');
+  const risk = view?.state?.risk?.state;
+  const flag = !view ? '' : stale ? 'Stale · ' : risk && risk !== 'Normal' ? words(risk) + ' · ' : '';
+  const title = flag + (view ? MODES[mode][0] + ' · ' + view.run.id : 'Trading console');
+  if (document.title !== title) {
+    document.title = title;
+    const hue = getComputedStyle(root).getPropertyValue('--' + mode).trim();
+    $('favicon').href = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="${SVG}" viewBox="0 0 16 16"><rect width="16" height="16" rx="3" fill="${hue}"/>${flag ? '<path d="M8 3v6M8 12v1" stroke="#fff" stroke-width="2.5"/>' : ''}</svg>`);
+  }
+  renderNotices(stale);
+}
+
+function renderNotices(stale) {
+  const n = [];
+  const add = (cls, head, text, runs) => n.push({ cls, head, text, runs });
+  if (!view) { if (lastError) add('crit', 'No data', lastError); }
+  else {
+    if (silent()) add('crit', `The dashboard server has not answered for ${duration((performance.now() - received) / 1000)}`, `Everything below is old. The engine may still be trading. Last error: ${lastError || 'none'}`);
+    else if (stale) {
+      const a = age();
+      add('crit', a === null ? 'This engine has not published any state' : `No update from the engine for ${duration(Math.max(a, 0))}`,
+        (view.run.status_reason ? words(view.run.status_reason) + '. ' : '') + 'The engine may still be trading and orders may still be open. See docs/operations.md, application crash');
+    }
+    if (view.run.status === 'finished') add('', 'This run has ended', 'Nothing below will change' + (isNum(view.state?.ts_ns) ? `. Last sample ${day(view.state.ts_ns / 1e6)} ${hms(view.state.ts_ns / 1e6)} UTC` : ''));
+    if (view.run.mode_conflict) add('crit', 'Mode is uncertain', words(view.run.mode_conflict));
+    const k = view.kill;
+    if (k.requested && !k.acknowledged && view.run.status !== 'finished')
+      add('crit', `Kill requested ${duration((view.server_ns - k.requested_ns) / 1e9)} ago, the engine has not confirmed`, 'If this does not clear within a few seconds, stop the engine from a shell: docs/operations.md, kill switch');
+    for (const w of view.warnings) if (w !== view.run.mode_conflict) add('warn', 'Check the data', words(w));
+    for (const [status, head] of [['running', 'Also running'], ['stale', 'Stopped updating']]) {
+      const o = view.other_engines.filter(x => x.status === status);
+      if (o.length) add(o.some(x => x.mode === 'live' || x.mode === 'unknown') ? 'crit' : status === 'stale' ? 'warn' : '', head, null, o);
+    }
+  }
+  sync($('notices'), n, (x, i) => i + x.cls + (x.runs || []).map(r => r.id).join(), x => {
+    const d = el('div', 'notice ' + x.cls), body = el('span');
+    body.append(el('b'), el('span'));
+    (x.runs || []).forEach((r, i) => { const a = el('a', '', r.id); a.href = '?run=' + encodeURIComponent(r.id); body.append(i ? ', ' : ' ', a, ` (${MODES[r.mode][0].toLowerCase()})`); });
+    d.append(icon(x.cls || 'off'), body);
+    return d;
+  }, (d, x) => {
+    const [b, t] = d.lastChild.children, text = x.text ? '. ' + x.text : x.runs ? ':' : '';
+    if (b.textContent !== x.head) b.textContent = x.head;
+    if (t.textContent !== text) t.textContent = text;
+  });
+}
+
+// ---- panels ------------------------------------------------------------------------------------
+const RISK = {
+  Normal: ['good', 'Normal', 'New orders are allowed within limits'], ReduceOnly: ['warn', 'Reduce only', 'Only orders that shrink a position are allowed'],
+  Halted: ['crit', 'Halted', 'Kill switch latched'], Disarmed: ['off', 'Disarmed', 'Every order is refused until an operator arms the engine'],
+};
+function metric(m, show) {  // server metrics carry their own reason when missing
+  if (!m) return { t: null, why: 'not computed' };
+  return m.value === null ? { t: null, why: m.reason } : show(m.value, m.detail, m.n);
+}
+
+function render() {
+  const s = view.state, t = s?.trading || {}, Q = view.quant, why = absent();
+  document.body.dataset.mode = view.run.mode;
+  $('mode').textContent = MODES[view.run.mode][0];
+  $('mode-note').textContent = MODES[view.run.mode][1];
+  const cell = (x, f, cls) => ({ t: f(x), cls, why });
+
+  const net = isNum(t.equity) && isNum(t.capital) ? t.equity - t.capital : null;
+  put($('g-net'), { t: signed(net), cls: tone(net), why });
+  put($('g-since'), isNum(s?.started_ns) ? `since ${day(s.started_ns / 1e6)} ${hm(s.started_ns / 1e6)} UTC on ${fixed(t.capital, 0)} USDT` : '');
+  const dd = equity && equity.run === view.run.id && equity.columns?.drawdown.at(-1);
+  const win = Q.win_rate?.value === null && isNum(t.win_rate) ? { t: percent(t.win_rate, 1), tip: 'as reported by the engine' }
+    : metric(Q.win_rate, (v, d, n) => ({ t: percent(v, 1), tip: `${n} trades, one per closing order, net of fees; standard error ${percent(d.std_error, 1)}` }));
+  const pf = Q.profit_factor?.value === null && isNum(t.profit_factor) ? { t: fixed(t.profit_factor, 2), tip: 'as reported by the engine' }
+    : metric(Q.profit_factor, (v, d, n) => ({ t: fixed(v, 2), tip: `gross profit divided by gross loss over ${n} trades` }));
+  sync($('figs'), [
+    ['Equity', cell(t.equity, x => fixed(x, 2))], ['Realised', cell(t.realized, signed)], ['Unrealised', cell(t.unrealized, signed)],
+    ['Fees paid', cell(t.fees, x => fixed(x, 2))], ['Funding paid', cell(t.funding, x => fixed(x, 2))],
+    ['Drawdown now', { t: fixed(dd, 2), why: 'needs equity.csv' }], ['Open orders', { t: t.orders ? String(t.orders.length) : null, why }],
+    ['Fills', cell(t.fills, x => fixed(x, 0))], ['Win rate', win], ['Profit factor', pf],
+  ], x => x[0], x => { const d = el('div'); d.append(el('dt', '', x[0]), el('dd')); return d; }, (d, x) => put(d.lastChild, x[1]));
+
+  const r0 = s?.risk;
+  // The engine halts itself to cancel its orders when it is stopped in an orderly way.
+  const stopped = view.run.status === 'finished' && r0?.state === 'Halted' && r0.kill_reason === 'Manual' && !view.kill.requested;
+  const r = r0, [ic, name, text] = stopped ? ['off', 'Stopped', 'Orders were cancelled in an orderly stop'] : RISK[r?.state] || ['off', r?.state ? words(r.state) : view.state_source === 'recorded files' ? 'Not applicable' : 'Unknown', r?.state ? '' : view.state_source === 'recorded files' ? 'Risk state is not recorded for this run' : why];
+  // "Normal" alone would reassure while a breaker refuses orders or a limit is nearly used up.
+  const tripped = (r?.breakers || []).filter(b => b.tripped).map(b => words(b.name).toLowerCase());
+  const tight = (r?.limits || []).filter(l => isNum(l.value) && l.limit && Math.abs(l.value / l.limit) >= .8).map(l => `${words(l.name).toLowerCase()} at ${percent(Math.abs(l.value / l.limit), 0)} of its limit`);
+  const normal = r?.state === 'Normal', concern = [tripped.length ? `${tripped.join(' and ')} breaker tripped, new risk is refused` : '', ...tight].filter(Boolean).join('; ');
+  put($('r-state'), { t: normal && tripped.length ? 'Restricted' : name, icon: normal && concern ? 'warn' : ic });
+  put($('r-text'), !stopped && r?.state === 'Halted' && r.kill_reason && r.kill_reason !== 'None' ? `${text}: ${words(r.kill_reason).toLowerCase()}` : normal && concern ? words(concern) : text);
+  learn(s?.market, 'bid', 'ask'); learn(t.orders, 'px'); learn(t.recent_fills, 'px');
+  renderKill();
+  renderLimits(r, why);
+  renderLatency(s?.latency);
+  renderQuant(Q);
+
+  table('positions', t.positions, p => p.symbol, 'lrrrrr', p => [p.symbol, fixed(p.qty, Number.isInteger(p.qty) ? 0 : 4), price(p.avg_px, p.symbol, 2), price(p.mark, p.symbol, 1), fixed(p.notional, 2), { t: signed(p.unrealized), cls: tone(p.unrealized) }], 'Flat, no open position');
+  table('orders', t.orders, o => o.id, 'llrrrllrm', o => [o.side, o.symbol, price(o.px, o.symbol), fixed(o.qty, Number.isInteger(o.qty) ? 0 : 4), fixed(o.filled, Number.isInteger(o.filled) ? 0 : 4),
+    o.state === 'Unknown' ? { t: 'Unknown', icon: 'crit', tip: 'no answer from the venue; its full size still counts against the limits' } : words(o.state), o.strategy, duration(o.age_ms / 1000), String(o.id)], 'No open orders');
+  table('fills', t.recent_fills?.slice(0, 12), (f, i) => [f.ts_ns, f.symbol, f.px, f.qty, i].join(), 'lllrrrll', f => [(Date.now() - f.ts_ns / 1e6 > 864e5 ? day(f.ts_ns / 1e6) + ' ' : '') + hms(f.ts_ns / 1e6), f.side, f.symbol, price(f.px, f.symbol), fixed(f.qty, Number.isInteger(f.qty) ? 0 : 4), fixed(f.fee, 4), f.maker ? 'Maker' : 'Taker', f.strategy], 'No fills yet');
+  table('strategies', s?.strategies, x => x.name, 'lrrl', x => [x.name, { t: signed(x.pnl), cls: tone(x.pnl) }, fixed(x.fills, 0),
+    x.enabled === true ? { t: 'Active', icon: 'good' } : x.enabled === false ? { t: 'Suspended' + (x.suspended_reason ? ': ' + x.suspended_reason : ''), icon: 'warn' } : { t: null, why }], 'No strategies configured');
+  table('market', s?.market, m => m.symbol, 'lrrrllr', m => [m.symbol, price(m.bid, m.symbol), price(m.ask, m.symbol), fixed(m.spread_bps, 2), words(m.regime) || null,
+    m.book_valid === true ? { t: 'Valid', icon: 'good' } : m.book_valid === false ? { t: 'Invalid', icon: 'crit', tip: 'a gap was detected; nothing trades on this book until it is rebuilt' } : { t: null }, isNum(m.age_ms) ? (m.age_ms < 1000 ? fixed(m.age_ms, 0) + ' ms' : duration(m.age_ms / 1000)) : { t: null, why: 'no book received yet' }], 'No markets');
+  const f = s?.feed;
+  pairs('feed', f ? [['Connection', f.connected === true ? { t: 'Up', icon: 'good' } : f.connected === false ? { t: 'Down', icon: 'crit' } : null], ['Sequence gaps', { t: fixed(f.gaps, 0) }],
+    ['Messages', { t: fixed(f.messages, 0) }], ['Reconnects', { t: fixed(f.reconnects, 0) }], ['Clock offset', { t: isNum(f.clock_offset_ms) ? signed(f.clock_offset_ms, 1) + ' ms' : null, tip: 'venue clock minus local clock; it biases the exchange-to-receive latency by this much' }]] : null);
+  tick();
+}
+
+function renderKill() {
+  const b = $('kill'), k = view.kill, halted = view.state?.risk?.state === 'Halted';
+  const off = halted && !isStale() ? 'the engine is already halted' : k.requested ? 'a kill request is already in place' : view.run.status === 'finished' ? 'this run has ended'
+    : !k.enabled ? `disabled on this server. From a shell: touch runs/${view.run.id}/KILL` : null;
+  b.setAttribute('aria-disabled', String(!!off));
+  if (off) b.dataset.tip = words(off); else delete b.dataset.tip;
+}
+
+function renderLimits(r, why) {
+  const items = r?.limits?.length ? [{ head: true }, ...r.limits] : [];
+  if (!items.length) { $('limits').replaceChildren(); const d = el('div'); $('limits').append(d); d.style.gridColumn = '1 / -1'; put(d, blank()); }
+  else sync($('limits'), items.flatMap((x, i) => [0, 1, 2, 3].map(c => ({ x, c }))), ({ x, c }) => (x.head ? 'head' : x.name) + c, ({ x, c }) => {
+    const d = el('div', x.head ? 'head' : c >= 2 ? 'v' + (c === 3 ? ' p' : '') : '');
+    if (x.head && c === 1) d.append(el('span', '', 'hard limit'));
+    if (!x.head && c === 1) { const m = el('div', 'meter'); m.append(el('i', 'track'), el('i', 'fill'), el('i', 'notch')); d.append(m); }
+    return d;
+  }, (d, { x, c }) => {
+    if (x.head) return;
+    const ok = isNum(x.value) && isNum(x.limit) && x.limit !== 0, u = ok ? Math.abs(x.value / x.limit) : null, level = u === null ? '' : u >= 1 ? 'crit' : u >= .8 ? 'warn' : '';
+    if (c === 0) put(d, level ? { t: words(x.name), icon: level, tip: level === 'crit' ? 'at or over the hard limit' : 'above 80% of the hard limit' } : words(x.name));
+    if (c === 1) {
+      const m = d.firstChild; m.className = 'meter ' + level;
+      m.children[1].style.width = u === null ? '0' : Math.min(u, 1.25) / 1.25 * 100 + '%';
+      m.setAttribute('role', 'meter'); m.setAttribute('aria-label', words(x.name)); m.setAttribute('aria-valuemin', '0'); m.setAttribute('aria-valuemax', String(x.limit)); m.setAttribute('aria-valuenow', String(x.value));
+    }
+    const dp = isNum(x.limit) && Math.abs(x.limit) < 10 && !/order/.test(x.unit || '') ? 2 : 0;
+    if (c === 2) put(d, { t: ok ? `${fixed(x.value, dp)} of ${fixed(x.limit, dp)} ${x.unit || ''}` : null, why: 'value or limit not reported' });
+    if (c === 3) put(d, { t: percent(u, 0), why: 'value or limit not reported' });
+  });
+  pairs('breakers', r?.breakers?.map(b => [words(b.name), b.tripped === true ? { t: 'Tripped', icon: 'crit' } : b.tripped === false ? { t: 'Clear', icon: 'good' } : { t: null }]), r ? 'None configured' : null);
+  pairs('rejects', r?.rejects ? Object.entries(r.rejects).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([k, v]) => [words(k), fixed(v, 0)]) : null, r ? 'None so far' : null);
+}
+
+// ---- latency: numbers in one unit per group, shape on a shared log ruler ---------------------------
+const STAGES = [
+  ['Inside this process, µs', 1e3, 2, { parse: 'Parse message', queue: 'Wait in ring', book: 'Update book', features: 'Compute features', decide: 'Decide', risk: 'Check risk', submit: 'Build and hand off order', tick_to_order: 'Socket read to order sent' }],
+  ['Including network and venue, ms', 1e6, 1, { feed: 'Exchange to local receive', order_ack: 'Order round trip' }],
+];
+const STAGE_TIP = { feed: 'local receive time minus exchange time, so it contains the clock offset', order_ack: 'order sent to acknowledgement received', tick_to_order: 'total for messages that caused an order', queue: 'between the network thread and the trading thread' };
+const DEC0 = 1, DEC1 = 10;  // powers of ten in ns
+function S(tag, attrs, text) { const e = document.createElementNS(SVG, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; }
+// Positioned in percent, so the marks keep their shape at any column width.
+const at = ns => (Math.min(Math.max(Math.log10(Math.max(ns, 1)), DEC0), DEC1) - DEC0) / (DEC1 - DEC0) * 100;
+function ruler(h) {
+  const s = S('svg', { class: 'plot', height: 28, 'aria-hidden': 'true' }), c = 'var(--s1)';
+  for (let d = DEC0; d <= DEC1; d++) s.append(S('line', { class: 'grid', x1: at(10 ** d) + '%', x2: at(10 ** d) + '%', y1: 0, y2: 28 }));
+  if (!h) return s;
+  const line = (a, b, y1, y2) => s.append(S('line', { x1: at(a) + '%', x2: at(b) + '%', y1, y2, stroke: c, 'stroke-width': 2 }));
+  const far = h.count >= 1000 ? h.p999 : h.count >= 100 ? h.p99 : h.p90;
+  line(h.p50, far, 14, 14);
+  if (h.count >= 100) line(h.p99, h.p99, 9, 19);
+  if (h.count >= 1000) line(h.p999, h.p999, 11, 17);
+  s.append(S('circle', { cx: at(h.p50) + '%', cy: 14, r: 4, fill: c, stroke: 'var(--card)', 'stroke-width': 2, 'paint-order': 'stroke' }));
+  if (Math.log10(far) > DEC1) s.append(S('text', { x: '100%', y: 10, 'text-anchor': 'end' }, 'off scale'));
+  return s;
+}
+{
+  const s = S('svg', { class: 'plot', height: 20, role: 'img', 'aria-label': 'logarithmic scale from 10 nanoseconds to 10 seconds: dot p50, ticks p99 and p99.9' });
+  for (const [d, t, a] of [[1, '10 ns', 'start'], [3, '1 \u00b5s', 'middle'], [6, '1 ms', 'middle'], [9, '1 s', 'middle']]) s.append(S('text', { x: at(10 ** d) + '%', y: 14, 'text-anchor': a }, t));
+  $('ruler-head').append(s);
+}
+function renderLatency(L) {
+  const rows = [];
+  if (L) {
+    const known = new Set();
+    for (const [title, unit, dp, names] of STAGES) {
+      rows.push({ title });
+      for (const k in names) { known.add(k); rows.push({ k, name: names[k], h: L[k], unit, dp }); }
+    }
+    const rest = Object.keys(L).filter(k => !known.has(k));
+    if (rest.length) { rows.push({ title: 'Other, µs' }); for (const k of rest) rows.push({ k, name: words(k), h: L[k], unit: 1e3, dp: 2 }); }
+  } else rows.push({ title: null });
+  sync($('latency'), rows, r => r.k || 'g:' + r.title, r => {
+    const tr = el('tr', r.k === 'tick_to_order' ? 'sum' : r.k ? '' : 'group'), th = el('th', 'l');
+    tr.append(th);
+    if (!r.k) th.colSpan = 8; else for (let i = 0; i < 7; i++) tr.append(el('td'));
+    return tr;
+  }, (tr, r) => {
+    if (!r.k) return put(tr.firstChild, { t: r.title, why: absent() });
+    const h = r.h && isNum(r.h.count) && r.h.count > 0 ? r.h : null, why = r.h ? 'no samples yet' : absent();
+    put(tr.children[0], { t: r.name, tip: STAGE_TIP[r.k] });
+    put(tr.children[1], { t: h ? fixed(h.count, 0) : null, why });
+    [['p50', .5], ['p90', .9], ['p99', .99], ['p999', .999], ['max', null]].forEach(([p, at], i) => {
+      let c = { t: h ? fixed(h[p] / r.unit, r.dp) : null, why };
+      if (h && at) {
+        const beyond = h.count * (1 - at), need = Math.round(1 / (1 - at));
+        if (beyond < .999) c = { t: null, why: `${fixed(h.count, 0)} samples cannot show this percentile, it needs at least ${fixed(need, 0)}` };
+        else if (beyond < 10) c = { ...c, cls: 'weak', tip: `uncertain: only about ${Math.round(beyond)} of ${fixed(h.count, 0)} samples lie beyond it` };
+      }
+      put(tr.children[2 + i], c);
+    });
+    const key = h && [h.p50, h.p99, h.p999, h.count >= 1000].join(), td = tr.children[7];
+    if (td._r !== key) { td._r = key; td.className = 'l ruler'; td.replaceChildren(ruler(h)); }
+  });
+}
+
+// ---- performance statistics ----------------------------------------------------------------------
+function renderQuant(Q) {
+  const bar = d => ({ 60: 'one-minute', 300: 'five-minute', 900: '15-minute', 3600: 'hourly' }[d.bar_s] || d.bar_s + ' s');
+  const rows = [
+    ['Sharpe', metric(Q.sharpe, (v, d, n) => ({ t: `${fixed(v, 2)} \u00b1 ${fixed(d.std_error, 1)}`, tip: `annualised from ${fixed(n, 0)} ${bar(d)} returns. \u00b1 is one standard error. Corrected for serial correlation over ${d.lags} lags; the uncorrected figure is ${fixed(d.naive, 2)}. Risk-free rate ${percent(d.risk_free, 1)}` }))],
+    ['Sortino', metric(Q.sortino, (v, d, n) => ({ t: fixed(v, 2), tip: `annual return per unit of downside deviation, ${fixed(n, 0)} ${bar(d)} returns` }))],
+    ['Calmar', metric(Q.calmar, (v, d) => ({ t: fixed(v, 2), tip: `return of ${percent(d.annual_return, 1)} a year over maximum drawdown. Drawdowns deepen with time, so a short run flatters this ratio` }))],
+    ['Volatility, annual', metric(Q.volatility, (v, d) => ({ t: percent(v), tip: 'of initial capital, corrected for serial correlation' }))],
+    ['Maximum drawdown', metric(Q.max_drawdown, (v, d) => ({ t: `${fixed(v, 2)} USDT`, tip: `${percent(d.fraction)} of peak equity at its deepest` + (d.ts_ns ? `, reached ${day(d.ts_ns / 1e6)} ${hm(d.ts_ns / 1e6)} UTC` : '') }))],
+    ['Value at risk, 1 h 95%', metric(Q.value_at_risk, (v, d, n) => ({ t: `${fixed(v, 2)} USDT`, tip: `in 5% of ${n} hours the loss was at least this (${fixed(d.bps, 1)} bps of capital)` }))],
+    ['Expected shortfall, 1 h 95%', metric(Q.expected_shortfall, (v, d) => ({ t: `${fixed(v, 2)} USDT`, tip: `average loss in the worst 5% of hours (${d.tail_hours} hours, ${fixed(d.bps, 1)} bps of capital)` }))],
+    ['Average trade', metric(Q.expectancy, (v, d, n) => ({ t: `${signed(v, 3)} USDT`, tip: `${n} trades, one per closing order, after fees; average win ${signed(d.average_win, 3) || DASH}, average loss ${signed(d.average_loss, 3) || DASH}` }))],
+  ];
+  sync($('quant'), rows, r => r[0], r => { const tr = el('tr'); tr.append(el('th', 'l', r[0]), el('td')); return tr; }, (tr, r) => put(tr.lastChild, r[1]));
+  drawHist(Q.histogram, Q.expected_shortfall);
+}
+
+function renderRuns(R) {
+  const pick = $('run');
+  if (document.activeElement !== pick) {
+    pick.replaceChildren(...MODE_ORDER.filter(m => R.modes[m]).map(m => { const g = el('optgroup'); g.label = MODES[m][0]; for (const r of R.modes[m]) { const o = el('option', '', r.id + (r.status === 'running' ? ', running' : '')); o.value = r.id; g.append(o); } return g; }));
+    pick.value = pinned;
+  }
+  const rows = MODE_ORDER.filter(m => R.modes[m]).flatMap(m => [{ group: m }, ...R.modes[m]]);
+  const wait = r => r.complete ? 'not recorded' : 'still reading the files of this run';
+  sync($('runs'), rows, r => r.group ? 'g' + r.group : r.id, r => {
+    const tr = el('tr', r.group ? 'group' : '');
+    if (r.group) { const th = el('th', 'l', `${MODES[r.group][0]}: ${MODES[r.group][1]}`); th.colSpan = 11; tr.append(th); return tr; }
+    const td = el('td', 'l'), a = el('a', '', r.id); a.href = '?run=' + encodeURIComponent(r.id); a.style.color = 'inherit'; td.append(a); tr.append(td);
+    for (let i = 1; i < 11; i++) { const c = el('td', i < 3 || i === 10 ? 'l' : ''); tr.append(c); }
+    return tr;
+  }, (tr, r) => {
+    if (r.group) return;
+    const why = wait(r), m = (x, f) => r.complete ? metric(x, f) : { t: null, why };
+    tr.classList.toggle('sum', r.id === pinned);
+    [{ t: r.symbols?.join(', '), why }, { t: r.start_ns ? `${day(r.start_ns / 1e6)} ${hm(r.start_ns / 1e6)}` : null, why }, { t: fixed(r.days, 2), why }, { t: signed(r.net_pnl), cls: tone(r.net_pnl), why },
+      { t: isNum(r.return) ? signed(r.return * 100, 2) + '%' : null, why }, m(r.max_drawdown, v => ({ t: fixed(v, 2) })), m(r.sharpe, (v, d) => ({ t: `${fixed(v, 2)} ± ${fixed(d.std_error, 1)}` })),
+      m(r.expected_shortfall, v => ({ t: fixed(v, 2) })), { t: fixed(r.fills, 0), why }, { t: r.config_hash ? String(r.config_hash).slice(0, 8) : null, why }].forEach((c, i) => put(tr.children[i + 1], c));
+  });
+}
+
+// ---- charts --------------------------------------------------------------------------------------
+function ticks(lo, hi, n) {
+  const raw = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].find(m => m * p >= raw) * p, out = [];
+  for (let k = Math.ceil(lo / step); k * step <= hi + step * 1e-9; k++) out.push(k * step);
+  return { at: out, dp: Math.max(0, -Math.floor(Math.log10(step) + 1e-9) + (String(step / p) === '2.5' ? 1 : 0)) };
+}
+function timeTicks(a, b, n) {
+  const m = 6e4, h = 36e5, d = 864e5, step = [m, 5 * m, 10 * m, 15 * m, 30 * m, h, 2 * h, 3 * h, 6 * h, 12 * h, d, 2 * d, 7 * d, 14 * d, 30 * d].find(s => (b - a) / s <= n) || 90 * d, out = [];
+  for (let t = Math.ceil(a / step) * step; t <= b; t += step) out.push([t, step >= d || t % d === 0 ? day(t) : hm(t)]);
+  return out;
+}
+const COLORS = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7', '--s8'];
+const PR = 72;
+let cursor = null;
+
+function drawEquity() {
+  const fig = $('chart'), E = equity, C = E?.columns;
+  for (const b of $('c-range').children) b.setAttribute('aria-pressed', String(+b.dataset.v === range));
+  for (const b of $('c-view').children) b.setAttribute('aria-pressed', String(b.dataset.v === series));
+  $('c-table').setAttribute('aria-pressed', String(asTable));
+  const legend = $('c-legend');
+  if (!E || E.run !== pinned || !C || C.ts_ms.length < 2) {
+    legend.replaceChildren(); cursor = null;
+    const p = el('p', 'dim', !E ? 'Loading' : E.reason ? words(E.reason) : E.progress < 1 ? `Reading equity.csv, ${Math.round(E.progress * 100)}%` : 'Fewer than two equity samples in this period');
+    return fig.replaceChildren(p);
+  }
+  const T = C.ts_ms, n = T.length, cap = E.capital, names = Object.keys(C.strategies);
+  const lines = series === 'strategy' && names.length
+    ? names.map((s, i) => ({ name: s, v: C.strategies[s], color: `var(${COLORS[i % 8]})` }))
+    : [{ name: 'Net PnL', v: C.equity.map(x => x - cap), lo: C.equity_min.map(x => x - cap), hi: C.equity_max.map(x => x - cap), color: 'var(--s1)' }];
+  $('c-note').textContent = `USDT, ${day(T[0])} ${hm(T[0])} to ${day(T[n - 1])} ${hm(T[n - 1])} UTC`;
+  if (lines.length > 1) legend.replaceChildren(...lines.map(l => { const s = el('span'), k = el('i'); k.style.background = l.color; s.append(k, l.name); return s; }));
+  else legend.replaceChildren();
+  if (asTable) return equityTable(fig, C, lines);
+
+  const W = Math.max(fig.clientWidth, 320), H1 = 220, G = 36, H2 = 84, HX = 24, H = 12 + H1 + G + H2 + HX, x0 = T[0], x1 = T[n - 1];
+  let lo = 0, hi = 0;
+  for (const l of lines) for (let i = 0; i < n; i++) { lo = Math.min(lo, (l.lo || l.v)[i]); hi = Math.max(hi, (l.hi || l.v)[i]); }
+  if (hi - lo < 1e-9) hi = lo + 1;
+  const pad = (hi - lo) * .06; lo -= lo < 0 ? pad : 0; hi += hi > 0 ? pad : 0;
+  const yt = ticks(lo, hi, 5), PL = 12 + 7 * Math.max(3, ...yt.at.map(v => fixed(v, yt.dp).length));
+  const X = t => PL + (t - x0) / (x1 - x0) * (W - PL - PR);
+  const Y = v => 12 + (hi - v) / (hi - lo) * H1;
+  const svg = S('svg', { class: 'plot', viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', tabindex: 0, 'aria-label': `${lines.map(l => `${l.name} ${signed(l.v[n - 1])} USDT`).join(', ')}; drawdown ${fixed(C.drawdown[n - 1], 2)} USDT. Arrow keys read single points, the Table button lists them` });
+
+  for (const v of yt.at) svg.append(S('line', { class: Math.abs(v) < 1e-12 ? 'axis' : 'grid', x1: PL, x2: W - PR, y1: Y(v), y2: Y(v) }), S('text', { x: PL - 8, y: Y(v) + 4, 'text-anchor': 'end' }, fixed(v, yt.dp)));
+  // A line across an outage would claim data that does not exist: break it where samples are missing.
+  const steps = T.slice(1).map((t, i) => t - T[i]).sort((a, b) => a - b), gap = 3 * steps[steps.length >> 1], parts = [[0]];
+  for (let i = 1; i < n; i++) { if (T[i] - T[i - 1] > gap) parts.push([]); parts.at(-1).push(i); }
+  const path = (f, idx) => idx.map((i, j) => (j ? 'L' : 'M') + X(T[i]).toFixed(1) + ',' + f(i).toFixed(1)).join('');
+  for (const l of lines) {
+    for (const p of parts) {
+      if (l.lo) svg.append(S('path', { d: path(i => Y(l.hi[i]), p) + path(i => Y(l.lo[i]), [...p].reverse()).replace('M', 'L') + 'Z', fill: l.color, opacity: .16 }));
+      svg.append(S('path', { d: path(i => Y(l.v[i]), p), fill: 'none', stroke: l.color, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    }
+    svg.append(S('circle', { cx: X(x1), cy: Y(l.v[n - 1]), r: 4, fill: l.color, stroke: 'var(--card)', 'stroke-width': 2, 'paint-order': 'stroke' }));
+  }
+  const ends = lines.map(l => Y(l.v[n - 1])).sort((a, b) => a - b);
+  if (ends.every((y, i) => !i || y - ends[i - 1] > 14)) for (const l of lines) svg.append(S('text', { class: 'name', x: X(x1) + 10, y: Y(l.v[n - 1]) + 4 }, signed(l.v[n - 1])));
+
+  // Drawdown has its own panel and scale below the same time axis.
+  const top = 12 + H1 + G, deep = Math.max(...C.drawdown, 1e-9), lim = drawdownLimit(C), onScale = lim && lim.limit <= deep * 2.5;
+  const dmax = onScale ? Math.max(deep, lim.limit) * 1.04 : deep * 1.04, D = v => top + v / dmax * H2;
+  svg.append(S('text', { class: 'name', x: PL, y: top - 10 }, 'Drawdown from peak'), S('line', { class: 'axis', x1: PL, x2: W - PR, y1: top, y2: top }), S('text', { x: PL - 8, y: top + 4, 'text-anchor': 'end' }, '0'));
+  if (lim && !onScale) svg.append(S('text', { x: W - PR, y: top - 10, 'text-anchor': 'end' }, `limit ${fixed(lim.limit, 0)} USDT is off this scale`));
+  for (const p of parts) svg.append(S('path', { d: path(i => D(C.drawdown[i]), p) + `L${X(T[p.at(-1)]).toFixed(1)},${top}L${X(T[p[0]]).toFixed(1)},${top}Z`, fill: 'var(--quiet-wash)' }), S('path', { d: path(i => D(C.drawdown[i]), p), fill: 'none', stroke: 'var(--quiet)', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+  if (onScale) svg.append(S('line', { class: 'ref', x1: PL, x2: W - PR, y1: D(lim.limit), y2: D(lim.limit) }), S('text', { x: W - PR + 8, y: D(lim.limit) + 4 }, `limit ${fixed(lim.limit, 0)}`));
+  const near = onScale && Math.abs(D(lim.limit) - D(C.drawdown[n - 1])) < 14;
+  svg.append(S('circle', { cx: X(x1), cy: D(C.drawdown[n - 1]), r: 4, fill: 'var(--quiet)', stroke: 'var(--card)', 'stroke-width': 2, 'paint-order': 'stroke' }));
+  if (!near) svg.append(S('text', { class: 'name', x: X(x1) + 10, y: D(C.drawdown[n - 1]) + 4 }, fixed(C.drawdown[n - 1], 2)));
+  for (const v of ticks(0, dmax, 2).at.slice(1)) if (D(v) < top + H2 - 4) svg.append(S('text', { x: PL - 8, y: D(v) + 4, 'text-anchor': 'end' }, fixed(v, v < 10 ? 1 : 0)));
+  for (const [t, label] of timeTicks(x0, x1, Math.max(3, Math.floor((W - PL - PR) / 96)))) svg.append(S('text', { x: X(t), y: H - 6, 'text-anchor': 'middle' }, label), S('line', { class: 'axis', x1: X(t), x2: X(t), y1: top + H2 + 2, y2: top + H2 + 6 }));
+
+  const cross = S('line', { class: 'cross', y1: 12, y2: top + H2, visibility: 'hidden' });
+  svg.append(cross);
+  const show = i => {
+    cursor = T[i]; cross.setAttribute('x1', X(T[i])); cross.setAttribute('x2', X(T[i])); cross.setAttribute('visibility', 'visible');
+    const rows = lines.map(l => [l.name, signed(l.v[i]), l.color]);
+    if (lines[0].lo && lines[0].hi[i] - lines[0].lo[i] > .005) rows.push(['Range since previous point', `${signed(lines[0].lo[i])} to ${signed(lines[0].hi[i])}`]);
+    if (lines.length === 1) rows.push(['Realised', signed(C.realized[i])], ['Unrealised', signed(C.unrealized[i])], ['Fees paid', fixed(C.fees[i], 2)]);
+    rows.push(['Drawdown', fixed(C.drawdown[i], 2), 'var(--quiet)']);
+    const b = svg.getBoundingClientRect();
+    tipRows(`${day(T[i])} ${hms(T[i])} UTC`, rows, b.left + X(T[i]) * b.width / W, b.top + 24);
+  };
+  const hide = () => { cursor = null; cross.setAttribute('visibility', 'hidden'); hideTip(); };
+  const nearest = t => { let a = 0, b = n - 1; while (b - a > 1) { const m = (a + b) >> 1; if (T[m] < t) a = m; else b = m; } return t - T[a] < T[b] - t ? a : b; };
+  svg.addEventListener('pointermove', e => { const b = svg.getBoundingClientRect(); show(nearest(x0 + ((e.clientX - b.left) * W / b.width - PL) / (W - PL - PR) * (x1 - x0))); });
+  svg.addEventListener('pointerleave', hide);
+  svg.addEventListener('blur', hide);
+  svg.addEventListener('keydown', e => {
+    const i = cursor === null ? n - 1 : nearest(cursor), to = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: n - 1 }[e.key];
+    if (to !== undefined) { e.preventDefault(); show(Math.min(Math.max(to, 0), n - 1)); }
+  });
+  const focused = fig.contains(document.activeElement), keep = cursor;
+  fig.replaceChildren(svg);
+  if (focused) svg.focus({ preventScroll: true });
+  if (keep !== null && (focused || svg.matches(':hover'))) show(nearest(keep));
+}
+function equityTable(fig, C, lines) {
+  const n = C.ts_ms.length, step = Math.max(1, Math.ceil(n / 120)), box = el('div', 'tall'), t = el('table'), head = el('tr'), body = el('tbody');
+  const cols = [...lines.map(l => [l.name, i => signed(l.v[i])]), ['Drawdown', i => fixed(C.drawdown[i], 2)], ['Realised', i => signed(C.realized[i])], ['Unrealised', i => signed(C.unrealized[i])], ['Fees paid', i => fixed(C.fees[i], 2)], ['Funding paid', i => fixed(C.funding[i], 2)]];
+  head.append(el('th', 'l', 'Time, UTC'), ...cols.map(c => el('th', '', c[0])));
+  for (let i = n - 1; i >= 0; i -= step) { const tr = el('tr'); tr.append(el('td', 'l', `${day(C.ts_ms[i])} ${hms(C.ts_ms[i])}`), ...cols.map(c => el('td', '', c[1](i)))); body.append(tr); }
+  const thead = el('thead'); thead.append(head); t.append(thead, body); box.append(t);
+  const at = fig.firstChild?.scrollTop || 0; fig.replaceChildren(box); box.scrollTop = at;
+}
+
+// The engine may state this limit in USDT or as a percentage of peak equity.
+function drawdownLimit(C) {
+  const l = view?.state?.risk?.limits?.find(x => x.name === 'drawdown' && isNum(x.limit));
+  if (!l || l.unit !== 'USDT' && l.unit !== '%') return null;
+  return { limit: l.unit === '%' ? l.limit / 100 * (C.equity.at(-1) + C.drawdown.at(-1)) : l.limit };
+}
+
+let histKey = null;
+function drawHist(h, es) {
+  const fig = $('hist'), unit = h && h.bar_s ? ({ 60: '1-minute', 300: '5-minute', 900: '15-minute', 3600: 'Hourly' }[h.bar_s] || h.bar_s + ' s') : 'Hourly';
+  const key = JSON.stringify([h, es?.value, histTable, fig.clientWidth]);
+  if (key === histKey) return;
+  histKey = key;
+  $('h-table').setAttribute('aria-pressed', String(histTable));
+  if (!h || h.reason) { $('h-title').textContent = 'Distribution of returns'; const p = el('p', 'dim', 'Not available: ' + (h?.reason || 'not computed')); return fig.replaceChildren(p); }
+  $('h-title').textContent = `${unit} returns in basis points, ${fixed(h.n, 0)} observations`;
+  const w = h.width_bps, dp = w < 1 ? Math.ceil(-Math.log10(w) - 1e-9) + (/25/.test(String(w)) ? 1 : 0) : w % 1 ? 1 : 0, label = i => `${fixed(h.start_bps + i * w, dp)} to ${fixed(h.start_bps + (i + 1) * w, dp)}`;
+  if (histTable) {
+    const box = el('div', 'tall'), t = el('table'), b = el('tbody'), hd = el('thead'), tr = el('tr');
+    tr.append(el('th', 'l', 'Return, bps'), el('th', '', 'Count')); hd.append(tr);
+    h.counts.forEach((c, i) => { const r = el('tr'); r.append(el('td', 'l', label(i)), el('td', '', fixed(c, 0))); b.append(r); });
+    t.append(hd, b); box.append(t); return fig.replaceChildren(box);
+  }
+  const W = Math.max(fig.clientWidth, 200), H = 208, L = 32, top = 20, base = H - 24, k = h.counts.length, slot = (W - L - 4) / k, peak = Math.max(...h.counts), X = v => L + (v - h.start_bps) / w * slot, Y = c => base - c / peak * (base - top);
+  const svg = S('svg', { class: 'plot', viewBox: `0 0 ${W} ${H}`, height: H, role: 'img', tabindex: 0, 'aria-label': `histogram of ${h.n} returns, worst ${fixed(h.min_bps, 1)}, mean ${fixed(h.mean_bps, 2)}, best ${fixed(h.max_bps, 1)} basis points` });
+  for (const c of ticks(0, peak, 3).at) if (c % 1 === 0) svg.append(S('line', { class: 'grid', x1: L, x2: W, y1: Y(c), y2: Y(c) }), S('text', { x: L - 6, y: Y(c) + 4, 'text-anchor': 'end' }, fixed(c, 0)));
+  const bars = h.counts.map((c, i) => {
+    const bw = Math.max(1, Math.min(slot - 2, 24)), x = L + i * slot + (slot - bw) / 2, y = Y(c), r = Math.min(4, bw / 2, base - y);
+    const b = S('path', { d: c ? `M${x},${base}V${y + r}Q${x},${y} ${x + r},${y}H${x + bw - r}Q${x + bw},${y} ${x + bw},${y + r}V${base}Z` : '', fill: 'var(--s1)' });
+    svg.append(b); return b;
+  });
+  svg.append(S('line', { class: 'axis', x1: L, x2: W, y1: base, y2: base }));
+  const xt = ticks(h.start_bps, h.start_bps + k * w, 4);
+  for (const v of xt.at) svg.append(S('text', { x: Math.min(Math.max(X(v), L + 8), W - 10), y: H - 6, 'text-anchor': 'middle' }, fixed(v, xt.dp)));
+  if (h.bar_s === 3600 && isNum(es?.detail?.bps)) { const x = X(-es.detail.bps); svg.append(S('line', { class: 'ref', x1: x, x2: x, y1: top - 4, y2: base }), S('text', { x: x + 6, y: top - 6 + 2 }, `shortfall ${fixed(-es.detail.bps, 1)}`)); }
+  let at = null;
+  const show = i => { if (at !== null) bars[at].removeAttribute('opacity'); at = i; bars[i].setAttribute('opacity', .7); const b = svg.getBoundingClientRect(); tipRows(label(i) + ' bps', [['Observations', fixed(h.counts[i], 0)], ['Share', percent(h.counts[i] / h.n, 1)]], b.left + (L + (i + .5) * slot) * b.width / W, b.top + 24); };
+  const hide = () => { if (at !== null) bars[at].removeAttribute('opacity'); at = null; hideTip(); };
+  svg.addEventListener('pointermove', e => { const b = svg.getBoundingClientRect(), i = Math.floor(((e.clientX - b.left) * W / b.width - L) / slot); if (i >= 0 && i < k) show(i); else hide(); });
+  svg.addEventListener('pointerleave', hide); svg.addEventListener('blur', hide);
+  svg.addEventListener('keydown', e => { const to = { ArrowLeft: (at ?? k) - 1, ArrowRight: (at ?? -1) + 1 }[e.key]; if (to !== undefined) { e.preventDefault(); show(Math.min(Math.max(to, 0), k - 1)); } });
+  fig.replaceChildren(svg);
+}
+
+// ---- tooltip: hover and keyboard focus show the same -------------------------------------------------
+const tip = $('tip');
+let tipOwner = null;
+function place(x, y) {
+  tip.hidden = false;
+  const b = tip.getBoundingClientRect();
+  tip.style.left = Math.min(Math.max(8, x + 14 + b.width > innerWidth - 8 ? x - b.width - 14 : x + 14), innerWidth - b.width - 8) + 'px';
+  tip.style.top = Math.min(Math.max(8, y), innerHeight - b.height - 8) + 'px';
+}
+function tipRows(head, rows, x, y) {
+  tip.replaceChildren(el('span', '', head), ...rows.map(([k, v, color]) => { const d = el('div'), s = el('span'); if (color) { const i = el('i'); i.style.background = color; s.append(i); } s.append(k); d.append(s, el('b', '', v)); return d; }));
+  place(x, y);
+}
+const hideTip = () => { tip.hidden = true; tipOwner = null; };
+function tipOn(e) { const t = e.target.closest?.('[data-tip]'); if (!t) { if (tipOwner) hideTip(); return; } if (t === tipOwner) return; tipOwner = t; const s = t.dataset.tip; tip.textContent = s.charAt(0).toUpperCase() + s.slice(1); const b = t.getBoundingClientRect(); tip.hidden = false; place(b.left - 14, b.bottom + 6); }
+document.addEventListener('pointerover', tipOn);
+document.addEventListener('focusin', tipOn);
+document.addEventListener('focusout', () => tipOwner && hideTip());
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+
+// ---- controls --------------------------------------------------------------------------------------
+$('c-range').addEventListener('click', e => { if (e.target.dataset.v) { range = +e.target.dataset.v; pollEquity(); } });
+$('c-view').addEventListener('click', e => { if (e.target.dataset.v) { series = e.target.dataset.v; drawEquity(); } });
+$('c-table').addEventListener('click', () => { asTable = !asTable; drawEquity(); });
+$('h-table').addEventListener('click', () => { histTable = !histTable; if (view) renderQuant(view.quant); });
+$('run').addEventListener('change', e => { location.search = '?run=' + encodeURIComponent(e.target.value); });
+function theme(t) { document.documentElement.dataset.theme = t; $('theme').textContent = t === 'dark' ? 'Light' : 'Dark'; $('theme').setAttribute('aria-label', `Switch to ${t === 'dark' ? 'light' : 'dark'} theme`); }
+let saved = null;
+try { saved = localStorage.getItem('theme'); } catch (e) { /* storage may be blocked */ }
+const dark = matchMedia('(prefers-color-scheme: dark)');
+theme(saved || (dark.matches ? 'dark' : 'light'));
+dark.addEventListener('change', () => { if (!saved) theme(dark.matches ? 'dark' : 'light'); });
+$('theme').addEventListener('click', () => { saved = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; theme(saved); try { localStorage.setItem('theme', saved); } catch (e) { /* same */ } });
+new ResizeObserver(() => { if (equity) drawEquity(); if (view) drawHist(view.quant.histogram, view.quant.expected_shortfall); }).observe($('main'));
+
+const dlg = $('dlg');
+$('kill').addEventListener('click', () => {
+  if ($('kill').getAttribute('aria-disabled') === 'true') return;
+  hideTip();
+  $('dlg-h').textContent = `Activate the kill switch for ${MODES[view.run.mode][0].toLowerCase()} run ${view.run.id}`;
+  $('k-err').textContent = ''; $('k-token').value = ''; $('k-reason').value = '';
+  dlg.showModal(); $('k-token').focus();
+});
+$('k-cancel').addEventListener('click', () => dlg.close());
+dlg.querySelector('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('k-go').disabled = true; $('k-err').textContent = '';
+  try {
+    const r = await fetch('/api/kill', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Kill-Token': $('k-token').value }, body: JSON.stringify({ run: view.run.id, reason: $('k-reason').value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+    $('k-token').value = ''; dlg.close(); pollState();
+  } catch (x) { $('k-err').textContent = `Not sent: ${x.message}. From a shell: touch runs/${view.run.id}/KILL`; }
+  finally { $('k-go').disabled = false; }
+});
+
+// Self-scheduling, so a slow answer never piles up requests.
+const loop = (f, ms) => { const run = async () => { await f(); setTimeout(run, ms); }; run(); };
+loop(pollState, 1000);
+setInterval(tick, 250);
+setTimeout(() => { loop(pollEquity, 5000); loop(pollRuns, 30000); }, 5000);
+</script>
+</body>
+</html>

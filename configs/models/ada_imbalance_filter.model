@@ -1,0 +1,9 @@
+hft-linear-model 1
+name = ada_imbalance_filter
+version = 2026-12-17.1
+target = fill_markout_bps
+horizon_s = 10
+trained_on = 2026-11-25..2026-12-04 scale only
+clip_z = 4
+intercept = 0
+feature ImbL1 0 0.4017553489 1
