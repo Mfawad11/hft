@@ -110,8 +110,10 @@ class NaiveMaker final : public IStrategy {
 //
 // The expectation is conditional on being FILLED, not the unconditional return: passive fills happen
 // disproportionately when the price is about to move through them (DeLise 2024; Albers et al. 2025).
-// The penalty is the Avellaneda-Stoikov reservation-price shift with volatility estimated from 1 s
-// returns: it discourages adding to inventory and subsidises reducing it by the same amount.
+// The penalty, gamma * max(vol, vol_floor) * sqrt(inventory_horizon) * inventory fraction, is in the
+// spirit of the Avellaneda-Stoikov reservation-price shift but simpler: linear in volatility, no
+// terminal time, no optimal-spread formula (docs/strategies.md 6.3). It discourages adding to inventory
+// and subsidises reducing it by the same amount.
 //
 // With `model`, the expectation is the model's. Without one it is the transparent heuristic
 //   half_spread + sign * fair - adverse_bps,   fair = micro_weight*MicroDev + disloc_weight*Disloc60s.

@@ -57,6 +57,7 @@ Requirements: Linux, GCC 13 or newer, OpenSSL headers, Python 3.12, an x86-64-v3
 | [docs/operations.md](docs/operations.md) | running, stopping, halts, dashboard, reproducing results |
 | [docs/security.md](docs/security.md) | live-trading gate, credentials, TLS, what is not built |
 | [docs/limitations.md](docs/limitations.md) | what the evidence here cannot show |
+| [docs/known_issues.md](docs/known_issues.md) | defects found in review and their status |
 
 ## Principles the code enforces
 

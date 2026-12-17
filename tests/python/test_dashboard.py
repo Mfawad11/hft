@@ -185,3 +185,26 @@ def test_backtest_kill_is_refused(backtest_run, tmp_path):
         assert status == 409
     finally:
         s.close()
+
+
+# --- the dashboard's standard-library statistics agree with the research code ---------------------
+
+def test_quant_matches_research_metrics():
+    import numpy as np
+    import quant
+    from research import metrics
+
+    rng = np.random.default_rng(3)
+    e = rng.standard_normal(3000)
+    r = np.convolve(e, [1.0, 0.6, 0.3])[:3000] * 1e-4  # autocorrelated, as bar returns are
+    for q in (24.0, 365.0, 8760.0):
+        eta_d, lags_d = quant.annualisation(r.tolist(), q)
+        eta_r, lags_r = metrics.annualisation(r, q)
+        assert lags_d == lags_r
+        assert eta_d == pytest.approx(eta_r, rel=1e-9)
+    pnl = rng.standard_t(3, 500) * 10.0
+    tail = quant.tail_risk(pnl.tolist(), 10_000.0)
+    var, es, k = metrics.var_es(pnl, quant.TAIL_LEVEL)
+    assert tail["value_at_risk"]["value"] == pytest.approx(var, rel=1e-12)
+    assert tail["expected_shortfall"]["value"] == pytest.approx(es, rel=1e-12)
+    assert tail["expected_shortfall"]["detail"]["tail_hours"] == k
